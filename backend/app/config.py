@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -22,6 +23,8 @@ class Settings:
     retries: int = 1
     only_samples: tuple[str, ...] = ()
     chapter_sample: str = ""
+    json_output: bool = False
+    active: Callable[[], bool] | None = field(default=None, repr=False)
 
     @property
     def enabled(self) -> bool:

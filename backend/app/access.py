@@ -12,6 +12,7 @@ from pydantic import Field
 from sqlalchemy import Table, delete, select
 from sqlalchemy.dialects.sqlite import insert
 
+from .connections import Connection
 from .schemas import Schema, Problem
 
 COOKIE = "writing_session"
@@ -119,31 +120,38 @@ class State(Schema):
 
 class CurrentSession(State):
     trial_report_id: str | None = None
+    connection: Connection | None = None
 
 
 def router(access):
     api = APIRouter(prefix="/auth")
 
     @api.post("/login")
-    def login(request: Request, response: Response, body: Login) -> State:
+    async def login(request: Request, response: Response, body: Login) -> State:
         raw = request.app.state.store.sessions.login(access, request.state.source,
                                                      body.code, request.state.sid)
         if not raw:
             raise Problem("LOGIN_FAILED", "登录码无效，请在本机重新领取。", 401)
+        request.app.state.keys.clear(request.state.sid)
         response.set_cookie(COOKIE, raw, max_age=LIFETIME, httponly=True,
                             secure=access.secure, samesite="strict", path="/api/v1")
         return State(authenticated=True)
 
-    @api.get("/me")
-    def me(request: Request) -> CurrentSession:
+    @api.get("/me", response_model_exclude_unset=True)
+    async def me(request: Request) -> CurrentSession:
         trial = request.app.state.trial
-        return CurrentSession(authenticated=bool(request.state.owner),
+        info = request.app.state.keys.status(request.state.sid)
+        return CurrentSession(**({"connection": info} if info else {}), authenticated=bool(request.state.owner),
             trial_report_id=trial.report_id if trial and request.state.owner else None)
 
     @api.post("/logout")
-    def logout(request: Request, response: Response, body: Logout) -> State:
+    async def logout(request: Request, response: Response, body: Logout) -> State:
         if request.state.owner:
             request.app.state.store.sessions.logout(request.state.owner, request.state.sid, body.all)
+            if body.all:
+                request.app.state.keys.reset()
+            else:
+                request.app.state.keys.clear(request.state.sid)
         response.delete_cookie(COOKIE, path="/api/v1", secure=access.secure,
                                httponly=True, samesite="strict")
         return State(authenticated=False)

@@ -91,3 +91,17 @@ test("新账号空白引导", async ({ page }) => {
   await expect(page).toHaveURL(/\/reports\/new$/);
   expect(errors).toEqual([]);
 });
+
+test("language switch persists and English layout fits mobile", async ({ page }) => {
+  await offline(page);
+  await page.getByRole("button", { name: "English" }).click();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Workspace" })).toBeVisible();
+  for (const width of [1440, 1050, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 840 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await expect(page.getByRole("button", { name: "API Key" })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "中文" }).click();
+  await expect(page.getByRole("heading", { name: "写作工作台" })).toBeVisible();
+});

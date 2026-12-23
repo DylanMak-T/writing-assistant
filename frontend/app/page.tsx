@@ -1,5 +1,6 @@
 "use client";
 
+import { useEnglish } from "@/components/language";
 import { useEffect, useState } from "react";
 import { ApiError, errorText } from "@/lib/api";
 import { isRunning, loadDashboard, type Dashboard } from "@/lib/reports";
@@ -7,7 +8,9 @@ import { Brand, OfflineNote } from "@/components/brand";
 import { Board } from "./workbench/board";
 
 export default function Home() {
+  const en = useEnglish();
   const [state, setState] = useState<{ data?: Dashboard; error?: string }>({});
+  const [revision, refresh] = useState(0);
   useEffect(() => {
     let controller: AbortController | undefined;
     let timer: number | undefined;
@@ -51,18 +54,24 @@ export default function Home() {
       window.removeEventListener("online", refresh);
       window.removeEventListener("pageshow", restore);
     };
-  }, []);
-  if (state.data) return <Board data={state.data} />;
+  }, [revision]);
+  if (state.data) return <Board data={state.data} refresh={() => refresh((n) => n + 1)} />;
   return (
     <main className="grid min-h-dvh place-items-center">
       <section className="text-center">
         <Brand />
         <p role="status" className="mb-4 text-slate-600">
-          {state.error || "正在读取写作工作台…"}
+          {state.error
+            ? en
+              ? "Unable to load the workspace."
+              : state.error
+            : en
+              ? "Opening workspace…"
+              : "正在读取写作工作台…"}
         </p>
         {state.error && (
           <button className="outlineBtn" onClick={() => window.location.reload()}>
-            重新读取
+            {en ? "Reload" : "重新读取"}
           </button>
         )}
         <div className="mt-5">

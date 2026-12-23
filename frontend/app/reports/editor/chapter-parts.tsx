@@ -90,7 +90,7 @@ export function Paper({
         <>
           <div className="paper-meta">
             第 {draft.revision} 版 · {draft.edited ? "手动修改 · " : ""}
-            {draft.mode === "mock" ? "离线样例" : "真实模型验证"} · 未检索外部资料
+            {draft.mode === "mock" ? "离线样例" : "AI 生成"} · 未检索外部资料
           </div>
           {draft.content.map((section, i) => {
             const label = `${number}.${i + 1}　${section.heading}`;
@@ -247,7 +247,7 @@ export function HistoryPane({ chapter, rid }: { chapter: Chapter; rid: string })
                   第 {v.revision} 版 {v.revision === chapter.revision ? "· 当前稿" : ""}
                 </strong>
                 <span>
-                  {v.edited ? "手动修改" : v.mode === "mock" ? "离线生成" : "真实模型验证"}
+                  {v.edited ? "手动修改" : v.mode === "mock" ? "离线生成" : "AI 生成"}
                   {v.adopted_at ? " · 已采纳" : ""}
                 </span>
                 <time dateTime={v.created_at}>{new Date(v.created_at).toLocaleString("zh-CN")}</time>

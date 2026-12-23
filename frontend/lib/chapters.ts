@@ -128,6 +128,15 @@ export function warningReason(code: string | null) {
       return "任务中断";
     case "TIMEOUT":
       return "生成超时";
+    case "KEY_EXPIRED":
+      return "密钥已失效，请回工作台重新设置";
+    case "MODEL_AUTH":
+      return "密钥或权限无效，请回工作台检查 API Key";
+    case "MODEL_BALANCE_402":
+      return "模型账户余额不足";
+    case "RATE_LIMIT":
+      return "请求受限，请检查用量后重试";
+    case "INVALID_CHAPTER":
     case "INVALID_OUTPUT":
       return "生成内容未通过检查";
     default:

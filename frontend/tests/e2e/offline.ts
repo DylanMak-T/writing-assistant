@@ -4,7 +4,8 @@ import { fictionalReport } from "../manuscript";
 // Intercept the whole API prefix: requests that are not part of the scenario fail locally.
 export async function arrange(
   page: Page,
-  scenario: "ready" | "new" | "interrupted" | "conflict" | "failure" | "auth" | "disconnected" = "ready",
+  scenario:
+    "ready" | "new" | "ai" | "interrupted" | "conflict" | "failure" | "auth" | "disconnected" = "ready",
 ) {
   const { report, book, versions } = fictionalReport();
   const p = book.progress!;
@@ -31,7 +32,7 @@ export async function arrange(
     p.job_state = "partial";
     job.state = "partial";
   };
-  if (scenario === "new")
+  if (scenario === "new" || scenario === "ai")
     Object.assign(report, {
       version: 0,
       state: "ready",
@@ -85,7 +86,10 @@ export async function arrange(
     }
     if (!authenticated) return failure(401);
     const body = req.postData() ? req.postDataJSON() : {};
-    if (body.mode === "real" || body.approve === true) {
+    if (
+      (body.mode === "real" || body.approve === true) &&
+      !(scenario === "ai" && body.connection_id === "test-session" && path.endsWith("/generate"))
+    ) {
       errors.push("non-mock request");
       return route.abort();
     }

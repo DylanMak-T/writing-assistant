@@ -1,3 +1,5 @@
+import { useModel, consent } from "@/components/model";
+import { modelRequest } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -51,6 +53,7 @@ function TitleField({
 }
 
 export function OutlineEditor({ report, update, error, notice, feedback, generate }: WizardProps) {
+  const connection = useModel();
   const router = useRouter();
   const base = endpoint(report.id);
   const original = report.tree!.chapters;
@@ -123,11 +126,18 @@ export function OutlineEditor({ report, update, error, notice, feedback, generat
     });
   }
   function start() {
+    if (connection && !window.confirm(consent(connection, "book") + "\n确认生成九章正文？")) return;
+    if (
+      !connection &&
+      report.mode === "real" &&
+      !window.confirm("当前未设置 API Key，仅生成离线写作提示。要继续吗？")
+    )
+      return;
     void act(async () => {
       try {
         await api(base + "/chapters/generate", z.object({ id: z.string() }), {
           method: "POST",
-          body: { version: report.version, mode: "mock" },
+          body: { version: report.version, ...modelRequest(connection) },
         });
         setStarting(true);
         router.push("/reports/" + report.id + "?chapter=1");

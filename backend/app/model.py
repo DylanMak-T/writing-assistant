@@ -46,9 +46,11 @@ async def rejected(response):
     return Problem(f"{code}_{status}", "模型接口未接受请求，请核对服务状态与模型用量权限。")
 
 
-def provider(settings, facts, metrics):
+def provider(settings, facts, metrics, brief=None):
     titles = "\n".join(f"# 第{n}章 {t}" for n, t in zip(NUMBERS, titles_for(facts)))
-    return stream_chat(settings, PROMPT.format(titles=titles), safe_summary(facts), metrics)
+    context = safe_summary(facts) if brief is None else json.dumps(
+        {"原始需求": brief, "校对后的写作要求": facts.model_dump()}, ensure_ascii=False)
+    return stream_chat(settings, PROMPT.format(titles=titles), context, metrics)
 
 
 async def stream_chat(settings, instruction, context, metrics):
@@ -57,7 +59,9 @@ async def stream_chat(settings, instruction, context, metrics):
         "max_tokens": settings.max_tokens, "temperature": settings.temperature,
         "messages": [{"role": "system", "content": instruction}, {"role": "user", "content": context}],
     }
-    if settings.chapter_sample:
+    if settings.base == "https://api.deepseek.com":
+        payload["thinking"] = {"type": "disabled"}
+    if settings.chapter_sample or settings.json_output:
         payload["response_format"] = {"type":"json_object"}
     finished = False
     async with httpx.AsyncClient(timeout=settings.timeout, trust_env=False, follow_redirects=False) as client:
@@ -113,10 +117,16 @@ async def mock_stream(facts):
         yield line
 
 
-async def generate(settings, req, emit, calls):
+async def generate(settings, req, emit, calls, *, brief=None):
+    def source(usage):
+        if req.mode == "mock":
+            return mock_stream(req.facts)
+        if brief is None:
+            return provider(settings, req.facts, usage)
+        return provider(settings, req.facts, usage, brief)
     return await generate_checked(
         settings, req.mode == "real", calls,
-        lambda usage: provider(settings, req.facts, usage) if req.mode == "real" else mock_stream(req.facts),
+        source,
         lambda text: parse(text, titles_for(req.facts)), emit=emit,
     )
 
@@ -128,6 +138,8 @@ async def generate_checked(settings, real, calls, source, decode, *, emit=None):
         start = time.monotonic()
         text = ""
         try:
+            if real and settings.active and not settings.active():
+                raise Problem("KEY_EXPIRED", "连接已清除或过期，请重新设置 API Key。", 403)
             async with asyncio.timeout(settings.timeout):
                 stream = source(usage)
                 async for part in stream:
@@ -138,6 +150,8 @@ async def generate_checked(settings, real, calls, source, decode, *, emit=None):
                     if usage.first_ms is None:
                         usage.first_ms = round(1000 * (time.monotonic() - start))
                     text += part
+                    if real and settings.key and settings.key in text:
+                        raise Problem("PROTOCOL", "服务响应异常。")
                     if emit:
                         emit("chunk", {"text": part, "attempt": attempt})
             try:

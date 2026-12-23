@@ -241,3 +241,98 @@ button:disabled:not(.navbtn) {
     height: 26px;
   }
 }
+
+.model-button,
+.language-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  padding: 7px 11px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 550;
+  background: #fff;
+  color: #33517b;
+  border: 1px solid #d8e3f5;
+}
+.model-button:hover,
+.language-switch:hover {
+  background: #eff5ff;
+  color: #205fe2;
+}
+.model-button[data-active="true"] {
+  color: #106749;
+  background: #e8f9f1;
+  border-color: #b2e6d4;
+}
+.key-dialog {
+  margin: auto;
+  width: min(440px, 92vw);
+  padding: 26px;
+  max-height: 90dvh;
+  border-radius: 20px;
+  background: white;
+  color: #15284b;
+  box-shadow: 0 24px 90px #16255533;
+  text-align: left;
+}
+.key-dialog::backdrop {
+  background: #11234866;
+  backdrop-filter: blur(3px);
+}
+.key-dialog h2 {
+  font-size: 21px;
+  font-weight: 650;
+}
+.key-dialog p {
+  margin: 12px 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: #556983;
+}
+.key-dialog label {
+  font-size: 14px;
+  font-weight: 550;
+  display: block;
+  margin: 18px 0 0;
+}
+.key-dialog input,
+.key-dialog select {
+  display: block;
+  width: 100%;
+  border: 1px solid #c9d8eb;
+  border-radius: 10px;
+  padding: 11px 12px;
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 400;
+  background: white;
+}
+.key-dialog p[role="alert"] {
+  color: #b32b26;
+}
+.login-box {
+  position: relative;
+}
+.login-box .language-switch {
+  position: absolute;
+  right: 18px;
+  top: 16px;
+}
+@media (max-width: 410px) {
+  .login-box:lang(en) .brand {
+    font-size: 14px;
+    gap: 5px;
+    padding-left: 12px;
+  }
+  .login-box .language-switch {
+    right: 10px;
+    top: 18px;
+    padding: 6px 8px;
+  }
+  .login-box .language-switch svg {
+    display: none;
+  }
+}

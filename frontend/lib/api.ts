@@ -30,6 +30,15 @@ export const errorBody = z.object({ error: z.object({ code: z.string() }) });
 export function responseError(status: number, json: unknown) {
   const code = errorBody.safeParse(json).data?.error.code;
   const known: Record<string, string> = {
+    MODEL_AUTH: "模型服务拒绝了密钥，请检查 API Key、服务商和模型权限。",
+    MODEL_BALANCE_402: "模型账户余额不足，请核对额度。",
+    KEY_EXPIRED: "密钥已过期或已更换。请回工作台设置 API Key，再重新打开文稿。",
+    RATE_LIMIT: "模型请求过于频繁或额度不足，请检查用量。",
+    INVALID_OUTLINE: "模型返回的大纲格式不符合要求，请核对后重试。",
+    TIMEOUT: "模型响应超时，请检查网络后重试。",
+    DISCONNECTED: "模型连接中断，请检查网络。",
+    UPSTREAM: "模型服务暂时不可用，请稍后重试。",
+    CONSENT_REQUIRED: "请先确认本次请求和费用。",
     EXPORT_NOT_READY: "当前稿件已变化或仍有缺章，请核对最新版本后再导出。",
     EXPORT_UNAVAILABLE: "下载文件已失效，请核对最新版本后重新导出。",
     OUTLINE_REQUIRED: "请先核对并确认最新大纲。",
@@ -71,11 +80,31 @@ export async function api<T>(
   return parsed.data;
 }
 
+export const connectionSchema = z.object({
+  provider: z.enum(["OpenAI", "DeepSeek"]),
+  model: z.string(),
+  id: z.string(),
+});
+export type Connection = z.infer<typeof connectionSchema>;
 export const session = (signal?: AbortSignal) =>
-  api("/auth/me", z.object({ authenticated: z.boolean(), trial_report_id: z.string().nullish() }), { signal });
+  api(
+    "/auth/me",
+    z.object({
+      authenticated: z.boolean(),
+      trial_report_id: z.string().nullish(),
+      connection: connectionSchema.nullish(),
+    }),
+    { signal },
+  );
 
 export const login = (code: string) =>
   api("/auth/login", z.object({ authenticated: z.literal(true) }), { method: "POST", body: { code } });
 
 export const logout = (all: boolean) =>
   api("/auth/logout", z.object({ authenticated: z.literal(false) }), { method: "POST", body: { all } });
+
+export function modelRequest(connection: Connection | null) {
+  return connection
+    ? { mode: "real" as const, approve: true, connection_id: connection.id }
+    : { mode: "mock" as const };
+}

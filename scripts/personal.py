@@ -44,7 +44,7 @@ def access_for(cfg):
 
 
 def make_app(directory, cfg):
-    # The personal process has no model credentials or opt-in path.
+    # Start offline. Only an authenticated session can supply a temporary key.
     return create_app(Settings(directory/"outline.db", "", "", False, ""), access=access_for(cfg))
 
 

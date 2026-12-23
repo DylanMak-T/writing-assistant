@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
-from . import access as personal
+from . import access as personal, connections
 from .config import ROOT, Settings
 from .exports import api as export_router
 from .chapters import router as chapter_router
@@ -37,6 +37,7 @@ def create_app(settings=None, *, access: personal.Access | None = None, trial=No
         try:
             yield
         finally:
+            app.state.keys.reset()
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
@@ -45,6 +46,7 @@ def create_app(settings=None, *, access: personal.Access | None = None, trial=No
     app = FastAPI(title="写作助手" if access else "写作大纲 · 本机验收",
                   lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.trial = trial
+    app.state.keys = connections.Keyring()
     api = APIRouter(prefix="/api/v1", responses={code: {"model": Failure} for code in
                                                (400, 401, 403, 404, 409, 422, 429, 500)})
 
@@ -94,6 +96,8 @@ def create_app(settings=None, *, access: personal.Access | None = None, trial=No
 
     if access:
         api.include_router(personal.router(access))
+        if not settings.chapter_sample and not settings.only_samples and not trial:
+            api.include_router(connections.router(settings))
 
         @api.get("/resume")
         def resume(request: Request) -> Resume:
@@ -156,7 +160,13 @@ def create_app(settings=None, *, access: personal.Access | None = None, trial=No
         owner = request.state.owner
         if access and not body.version and not body.updated_at:
             raise Problem("CONFLICT", "请先核对最新的校对草稿。", 409)
-        validate_consent(settings, body)
+        config = settings
+        brief = None
+        if access and body.connection_id is not None:
+            config = app.state.keys.resolve(request.state.sid, body)
+            brief = db.get(owner, rid).description
+        else:
+            validate_consent(settings, body)
         if body.mode == "real" and settings.only_samples:
             description = db.get(owner, rid).description
             if description not in unused_samples or body.facts != extract(description):
@@ -172,9 +182,9 @@ def create_app(settings=None, *, access: personal.Access | None = None, trial=No
 
         async def run():
             try:
-                tree = await generate(settings, body, emit, calls)
+                tree = await generate(config, body, emit, calls, brief=brief)
                 result = db.save(owner, rid, body.version, body.facts, tree, body.mode,
-                                 settings.name if body.mode == "real" else None, calls=calls)
+                                 config.name if body.mode == "real" else None, calls=calls)
                 emit("done", result.model_dump())
                 return
             except Problem as exc:

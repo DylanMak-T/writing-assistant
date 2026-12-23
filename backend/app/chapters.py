@@ -1,5 +1,6 @@
 """A per-chapter write is the unit of validation, commit and recovery."""
 import asyncio
+from dataclasses import replace
 import json
 from pathlib import Path
 import re
@@ -22,9 +23,10 @@ class Output(Schema):
     paragraphs: list[str] = Field(min_length=3, max_length=5)
 
 
-def context_for(report, number, previous):
+def context_for(report, number, previous, *, include_brief=False):
     outline = report.tree.chapters
     return json.dumps({
+        **({"原始需求": report.description} if include_brief else {}),
         "写作字段": report.facts.model_dump(),
         "完整大纲": report.tree.model_dump()["chapters"],
         "此前已生成的章标题": [outline[i-1].title for i in previous],
@@ -73,7 +75,8 @@ async def simulate(report, number):
 
 
 async def write_chapter(settings, report, number, previous, calls):
-    context = context_for(report, number, previous)
+    settings = replace(settings, json_output=True)
+    context = context_for(report, number, previous, include_brief=not settings.chapter_sample)
     items = report.tree.chapters[number-1].items
     return await model.generate_checked(settings, True, calls,
         lambda metrics: model.stream_chat(settings, PROMPT, context, metrics),
@@ -85,6 +88,9 @@ async def run_job(store, owner, job, settings):
     try:
         report = store.get(owner, job.report_id)
         for n in job.numbers:
+            if settings.active and not settings.active():
+                db.interrupt(owner, job)
+                return
             previous = db.begin_chapter(owner, job, n)
             calls, content, error = [], None, None
             start = time.monotonic()
@@ -100,6 +106,9 @@ async def run_job(store, owner, job, settings):
             result = ChapterResult(number=n, error=error, calls=calls,
                                    elapsed_ms=round((time.monotonic()-start)*1000))
             db.finish_chapter(owner, job, result, content)
+            if settings.active and error and error.startswith(("MODEL_", "RATE_LIMIT", "KEY_EXPIRED")):
+                db.interrupt(owner, job)
+                return
     except (Exception, asyncio.CancelledError):
         db.interrupt(owner, job)
 
@@ -113,7 +122,11 @@ def router(settings, tasks, *, personal=False):
         store = request.app.state.store
         owner = request.state.owner
         real = body.mode == "real"
-        if real:
+        config = settings
+        connected = personal and body.connection_id is not None
+        if connected:
+            config = request.app.state.keys.resolve(request.state.sid, body)
+        elif real:
             sample = settings.chapter_sample
             trial = request.app.state.trial
             allowed = (not personal and action == "generate") or (
@@ -128,11 +141,11 @@ def router(settings, tasks, *, personal=False):
                 raise Problem("SAMPLE_ONLY", "文稿或大纲与已授权样例不一致。", 403)
             if personal:
                 trial.reserve(store, owner, rid)
-        job = store.chapters.submit(owner, rid, body, action, n, settings.name if real else None)
-        if real:
+        job = store.chapters.submit(owner, rid, body, action, n, config.name if real else None)
+        if real and not connected:
             consumed = True
             request.app.state.trial = None
-        task = asyncio.create_task(run_job(store, owner, job, settings))
+        task = asyncio.create_task(run_job(store, owner, job, config))
         tasks.add(task)
         task.add_done_callback(tasks.discard)
         return job

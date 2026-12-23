@@ -16,6 +16,7 @@ from app.outline import offline
 from app.schemas import Section
 
 pytestmark = pytest.mark.anyio
+REAL_STREAM = model.stream_chat
 BASE = "http://127.0.0.1:8100/api/v1/"
 
 
@@ -321,3 +322,121 @@ async def test_isolated_trial_only_once_and_no_previous_text(workspace, tmp_path
                        for s in chapter["draft"]["content"])
             error(await c.post(url,json=auth),403)
             assert len(attempts)==2
+
+
+async def test_key_lifecycle_and_session_boundary(workspace):
+    key = secrets.token_urlsafe(32)
+    put = {"key": key, "provider": "OpenAI"}
+    async with browser(workspace, False) as anon:
+        error(await anon.put("model/connection", json=put), 401)
+    async with browser(workspace) as a, browser(workspace) as b:
+        for bad in ({"provider": "unknown"}, {"key": "short"}, {"base": "https://example.invalid"}):
+            res = await a.put("model/connection", json={**put, **bad})
+            error(res, 422)
+            assert key not in res.text
+        result = await a.put("model/connection", json=put)
+        assert result.status_code == 200 and key not in result.text
+        assert set(result.json()) == {"id", "provider", "model"}
+        mine = await a.get("auth/me")
+        assert key not in mine.text and mine.json()["connection"] == result.json()
+        assert "connection" not in (await b.get("auth/me")).json()
+        path, report = await start(a)
+        payload = dict(facts=report["facts"], updated_at=report["updated_at"], version=0,
+                       mode="real", approve=True, connection_id=result.json()["id"])
+        error(await b.post(path+"/generate", json=payload), 403)
+        error(await a.post(path+"/generate", json={**payload, "approve": False}), 403)
+        assert (await a.delete("model/connection")).status_code == 204
+        error(await a.post(path+"/generate", json=payload), 403)
+        for client in (a, b):
+            (await client.put("model/connection", json=put)).raise_for_status()
+        await a.post("auth/logout", json={"all": True})
+        assert not workspace[0].state.keys.entries
+
+
+@pytest.mark.parametrize("provider,genre", [("OpenAI", "文章"), ("DeepSeek", "报告")])
+async def test_personal_provider_full_book(workspace, monkeypatch, provider, genre):
+    import asyncio
+    import httpx
+    import json
+    from app.outline import extract
+    from app.connections import PROVIDERS
+
+    key = secrets.token_urlsafe(32)
+    brief = f"标题：夜晚的书店，文体：{genre}，请关注读者的真实体验。"
+    requests = []
+
+    def reply(request):
+        assert str(request.url) == PROVIDERS[provider][0] + "/chat/completions"
+        assert request.headers["authorization"] == "Bearer " + key
+        body = json.loads(request.content)
+        assert body["model"] == PROVIDERS[provider][1]
+        assert key not in request.content.decode()
+        context = json.loads(body["messages"][1]["content"])
+        assert context["原始需求"] == brief
+        requests.append(context)
+        if "本章" not in context:
+            output = "".join(offline(extract(brief)))
+        else:
+            assert body["response_format"] == {"type":"json_object"}
+            output = json.dumps({"paragraphs":[f"夜色落在书店的橱窗上，读者放慢脚步，看见了关于{h}的故事。"
+                                               for h in context["本章要点"]]})
+        line = json.dumps({"choices":[{"delta":{"content":output},"finish_reason":"stop"}]})
+        return httpx.Response(200, text=f"data: {line}\n\ndata: [DONE]\n\n")
+
+    # Use the actual streaming adapter, replacing only the external transport.
+    monkeypatch.setattr(model, "stream_chat", REAL_STREAM)
+    monkeypatch.setattr(model.httpx, "AsyncClient", lambda **kw:
+                       AsyncClient(transport=httpx.MockTransport(reply), **kw))
+    async with browser(workspace) as c:
+        info = (await c.put("model/connection", json={"key":key,"provider":provider})).json()
+        report = (await c.post("reports", json={"description":brief})).json()
+        path = "reports/"+report["id"]
+        auth = dict(mode="real", approve=True, connection_id=info["id"])
+        resp = await c.post(path+"/generate", json={**auth, "version":0, "updated_at":report["updated_at"],
+                                                   "facts":report["facts"]})
+        assert "event: done" in resp.text and key not in resp.text
+        route = path+"/chapters/generate"
+        payload = {**auth, "version":1}
+        error(await c.post(route, json=payload), 409)
+        await c.post(path+"/confirm", json={"version":1})
+        error(await c.post(route, json={**payload,"approve":False}), 403)
+        assert len(requests) == 1
+        assert (await c.post(route, json=payload)).status_code == 202
+        async def wait():
+            for _ in range(300):
+                result = await c.get(path+"/chapters")
+                assert key not in result.text
+                if result.json()["job"]["state"] == "completed":
+                    return result.json()
+                await asyncio.sleep(.01)
+            pytest.fail("模型任务未完成")
+        view = await wait()
+        assert len(requests) == 10 and all(ch["draft"]["mode"] == "real" for ch in view["chapters"])
+        res = await c.post(path+"/chapters/3/retry", json={**payload,"revision":1,"retries":0,"replace":True})
+        assert res.status_code == 202
+        view = await wait()
+        assert len(requests) == 11 and view["chapters"][2]["revision"] == 2
+        from pathlib import Path
+        assert key.encode() not in Path(workspace[0].state.store.engine.url.database).read_bytes()
+
+
+async def test_revoking_connection_stops_paid_retry(workspace, monkeypatch):
+    from app.schemas import Problem
+    attempts = []
+
+    async def provider(config, instruction, context, metrics):
+        attempts.append(1)
+        workspace[0].state.keys.reset()
+        raise Problem("UPSTREAM", "Unavailable")
+        yield ""
+
+    monkeypatch.setattr(model, "stream_chat", provider)
+    async with browser(workspace) as c:
+        link = await c.put("model/connection", json={"provider":"OpenAI", "key":secrets.token_urlsafe(32)})
+        path, report = await start(c)
+        body = dict(facts=report["facts"], version=0, updated_at=report["updated_at"],
+                    mode="real", connection_id=link.json()["id"], approve=True)
+        result = await c.post(path+"/generate", json=body)
+        assert "event: error" in result.text and "KEY_EXPIRED" in result.text
+        assert attempts == [1]
+        assert (await c.get(path)).json()["tree"] is None

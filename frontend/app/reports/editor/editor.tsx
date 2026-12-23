@@ -1,3 +1,4 @@
+import { useModel, consent } from "@/components/model";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -38,6 +39,7 @@ type Props = {
 };
 type Draft = { n: number; revision: number; texts: string[] };
 export function Editor({ report, initialBook, start, preview, trial }: Props) {
+  const connection = useModel();
   const router = useRouter();
   const ops = useManuscript(report, initialBook);
   const { book, busy, active } = ops;
@@ -137,7 +139,7 @@ export function Editor({ report, initialBook, start, preview, trial }: Props) {
   }
   function rewrite() {
     if (frozen || dirty || interrupted) return;
-    if (!current) {
+    if (!current && !connection && book.job?.mode !== "real") {
       void ops.start(chapter);
       return;
     }
@@ -146,7 +148,9 @@ export function Editor({ report, initialBook, start, preview, trial }: Props) {
       message:
         (trialAllowed
           ? "将向已授权的模型发送本次虚构样例的第九章生成请求，可能产生费用。"
-          : "将使用离线样例，仅重写当前章。") +
+          : connection
+            ? consent(connection, "chapter")
+            : "将使用离线样例，仅重写当前章。") +
         "\n成功后使用新稿并重置本章采纳。原稿和已保存的手改保留在历史中，失败时保留原稿。旧版 Word 链接将失效。",
       action: trialAllowed ? "确认真实模型验证" : "确认重写",
       testId: "confirm-rewrite",
@@ -217,7 +221,13 @@ export function Editor({ report, initialBook, start, preview, trial }: Props) {
           {report.name}
         </h1>
         <span className={"report-chip" + (current?.mode === "real" ? " real" : "")}>
-          {current?.mode === "real" ? "模型验证" : "离线样例"}
+          {current?.mode === "real"
+            ? "AI 生成"
+            : current
+              ? "离线样例"
+              : book.job?.mode === "real"
+                ? "AI 写作"
+                : "离线样例"}
         </span>
         <span className="head-muted">
           {preview ? "全文预览" : dirty ? "修改尚未保存" : current ? "当前章已保存" : "未检索外部资料"}
@@ -228,7 +238,9 @@ export function Editor({ report, initialBook, start, preview, trial }: Props) {
             aria-label={preview ? "返回编辑页" : "全文预览"}
             data-testid="preview-report"
             disabled={busy}
-            onClick={() => leave(() => router.push(reportUrl + (preview ? "" : "/preview") + "?chapter=" + n))}
+            onClick={() =>
+              leave(() => router.push(reportUrl + (preview ? "" : "/preview") + "?chapter=" + n))
+            }
           >
             {preview ? <BookOpen /> : <Eye />}
             <span>{preview ? "返回编辑" : "预览"}</span>
@@ -323,7 +335,9 @@ export function Editor({ report, initialBook, start, preview, trial }: Props) {
                   onClick={() =>
                     setConfirm({
                       title: "恢复生成？",
-                      message: "只继续中断和未执行的章节，已失败的章节需单独重试。",
+                      message:
+                        (connection ? consent(connection, "resume") : "将使用离线样例。") +
+                        "只继续中断和未执行的章节，已失败的章节需单独重试。",
                       action: "确认恢复",
                       testId: "confirm-resume",
                       run: () => void ops.start(),

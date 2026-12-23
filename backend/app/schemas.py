@@ -58,6 +58,7 @@ class Revision(Schema):
 class Generate(Revision):
     facts: Facts
     updated_at: str | None = Field(default=None, max_length=40)
+    connection_id: str | None = Field(default=None, max_length=32)
     mode: Mode = "mock"
     replace: bool = Field(default=False, strict=True)
     approve: bool = Field(default=False, strict=True)
@@ -171,6 +172,7 @@ class Problem(Exception):
 
 
 class ChapterStart(Revision):
+    connection_id: str | None = Field(default=None, max_length=32)
     mode: Mode = "mock"
     approve: bool = Field(default=False, strict=True)
 

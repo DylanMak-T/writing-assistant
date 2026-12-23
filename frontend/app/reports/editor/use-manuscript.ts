@@ -1,5 +1,6 @@
+import { useModel } from "@/components/model";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, ApiError, errorText, session } from "@/lib/api";
+import { api, ApiError, errorText, modelRequest, session } from "@/lib/api";
 import { endpoint, type DocumentData, type Models } from "@/lib/document";
 import {
   canTrial,
@@ -14,6 +15,7 @@ import {
 import { failureText } from "../shared";
 
 export function useManuscript(report: DocumentData, initial: Manuscript) {
+  const connection = useModel();
   const [book, setBook] = useState(initial);
   const [pendingJob, setPendingJob] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -127,7 +129,10 @@ export function useManuscript(report: DocumentData, initial: Manuscript) {
     run(async () => {
       if (jobId) return;
       let route = base + "/chapters/resume";
-      let body: Models["RetryChapter"] | Models["ChapterStart"] = { version: book.version, mode: "mock" };
+      let body: Models["RetryChapter"] | Models["ChapterStart"] = {
+        version: book.version,
+        ...modelRequest(connection),
+      };
       if (c) {
         route = base + "/chapters/" + c.number + "/retry";
         if (real) {
@@ -143,8 +148,8 @@ export function useManuscript(report: DocumentData, initial: Manuscript) {
           revision: c.revision,
           retries: c.retries,
           replace: c.revision > 0,
-          mode: real ? "real" : "mock",
-          approve: real,
+          approve: false,
+          ...(real ? { mode: "real" as const, approve: true } : modelRequest(connection)),
         };
       }
       const next = await api(route, jobSchema, { method: "POST", body });
@@ -161,5 +166,18 @@ export function useManuscript(report: DocumentData, initial: Manuscript) {
       if (!running(data.job)) setPendingJob(undefined);
       setNotice("已读取当前进度。");
     });
-  return { book, busy, error, notice, detached, active: !!jobId, save, adopt, start, refresh, download, clear };
+  return {
+    book,
+    busy,
+    error,
+    notice,
+    detached,
+    active: !!jobId,
+    save,
+    adopt,
+    start,
+    refresh,
+    download,
+    clear,
+  };
 }

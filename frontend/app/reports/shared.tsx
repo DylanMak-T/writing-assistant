@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CircleAlert } from "lucide-react";
 import { ApiError, errorText, session } from "@/lib/api";
+import { ModelContext } from "@/components/model";
+import type { Connection } from "@/lib/api";
 import { savePosition, type Models } from "@/lib/document";
 
 export function useUnsaved(enabled: boolean) {
@@ -45,7 +47,7 @@ export function usePosition(
 }
 
 export function Access({ children }: { children: (trial: string | null) => React.ReactNode }) {
-  const [user, setUser] = useState<{ trial: string | null } | null>(null);
+  const [user, setUser] = useState<{ trial: string | null; connection: Connection | null } | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     const ctrl = new AbortController();
@@ -54,6 +56,7 @@ export function Access({ children }: { children: (trial: string | null) => React
         if (ctrl.signal.aborted) return;
         if (!info.authenticated) return window.location.replace("/login");
         setUser({
+          connection: info.connection ?? null,
           trial: window.location.origin === "http://127.0.0.1:3101" ? (info.trial_report_id ?? null) : null,
         });
       })
@@ -62,7 +65,11 @@ export function Access({ children }: { children: (trial: string | null) => React
       });
     return () => ctrl.abort();
   }, []);
-  return user ? children(user.trial) : <Opening error={error} />;
+  return user ? (
+    <ModelContext.Provider value={user.connection}>{children(user.trial)}</ModelContext.Provider>
+  ) : (
+    <Opening error={error} />
+  );
 }
 
 export function Opening({ error }: { error?: string }) {
@@ -114,7 +121,13 @@ export function failureText(err: unknown) {
     : errorText(err);
 }
 
-export type Confirmation = { title: string; message: string; action: string; run: () => void; testId?: string };
+export type Confirmation = {
+  title: string;
+  message: string;
+  action: string;
+  run: () => void;
+  testId?: string;
+};
 
 export function Confirm({ value, close }: { value: Confirmation; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);

@@ -1,3 +1,5 @@
+import type { Connection } from "./api";
+import { modelRequest } from "@/lib/api";
 import { z } from "zod";
 import { api, ApiError, responseError } from "./api";
 import { position, summary } from "./reports";
@@ -93,12 +95,17 @@ export async function readOutline(response: Response, preview: (text: string) =>
   }
 }
 
-export async function generateOutline(report: DocumentData, facts: Facts, preview: (text: string) => void) {
+export async function generateOutline(
+  report: DocumentData,
+  facts: Facts,
+  preview: (text: string) => void,
+  connection: Connection | null = null,
+) {
   const body: Models["Generate"] = {
     version: report.version,
     updated_at: report.updated_at,
     facts,
-    mode: "mock",
+    ...modelRequest(connection),
     replace: report.version > 0,
   };
   const response = await fetch("/api/v1" + endpoint(report.id) + "/generate", {

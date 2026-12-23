@@ -1,10 +1,12 @@
 "use client";
 
+import { useEnglish } from "@/components/language";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, KeyRound } from "lucide-react";
 import { ApiError, errorText, login, session } from "@/lib/api";
 
 export function LoginForm() {
+  const en = useEnglish();
   const [status, setStatus] = useState<"checking" | "unavailable" | "ready" | "submitting">("checking");
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -57,7 +59,7 @@ export function LoginForm() {
   return (
     <form onSubmit={submit} autoComplete="off">
       <label htmlFor="login-code" className="font-medium">
-        本人登录码
+        {en ? "Sign-in code" : "本人登录码"}
       </label>
       <div className="login-field">
         <KeyRound size={18} aria-hidden="true" />
@@ -67,13 +69,17 @@ export function LoginForm() {
           maxLength={128}
           ref={input}
           autoComplete="off"
-          placeholder="粘贴专属登录码"
+          placeholder={en ? "Paste your code" : "粘贴专属登录码"}
           disabled={status !== "ready"}
           aria-describedby="login-hint"
         />
       </div>
       <p role="alert" id="login-hint" className="text-sm text-red-700">
-        {error}
+        {en && error
+          ? status === "unavailable"
+            ? "Cannot connect. Please try again."
+            : "Please check your sign-in code."
+          : error}
       </p>
       {status === "unavailable" ? (
         <button
@@ -84,17 +90,25 @@ export function LoginForm() {
             setAttempt((n) => n + 1);
           }}
         >
-          重新检查连接
+          {en ? "Reconnect" : "重新检查连接"}
         </button>
       ) : (
         <button type="submit" disabled={status !== "ready"} className="primary mt-4 w-full">
           {status === "checking" ? (
-            "正在连接…"
+            en ? (
+              "Connecting…"
+            ) : (
+              "正在连接…"
+            )
           ) : status === "submitting" ? (
-            "正在登录…"
+            en ? (
+              "Signing in…"
+            ) : (
+              "正在登录…"
+            )
           ) : (
             <>
-              进入工作台 <ArrowRight size={17} />
+              {en ? "Open workspace" : "进入工作台"} <ArrowRight size={17} />
             </>
           )}
         </button>

@@ -74,3 +74,40 @@ for (const width of [1440, 390, 1280, 768, 320]) {
     expect(errors).toEqual([]);
   });
 }
+
+test("AI generation needs confirmation and sends only a session reference", async ({ page }) => {
+  const { writes } = await arrange(page, "ai");
+  await page.route("**/api/v1/auth/me", (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        connection: { id: "test-session", provider: "OpenAI", model: "gpt-4.1-mini" },
+      },
+    }),
+  );
+  await page.goto("/reports/new");
+  const ui = (name: string) => page.getByTestId(name);
+  await page.getByRole("button", { name: /生活随笔/ }).click();
+  await ui("create-report").click();
+  page.once("dialog", async (dlg) => {
+    expect(dlg.message()).toContain("OpenAI");
+    await dlg.dismiss();
+  });
+  await ui("generate-outline").click();
+  expect(writes.some((w) => w.path.endsWith("/generate"))).toBe(false);
+  page.once("dialog", (dlg) => dlg.accept());
+  await ui("generate-outline").click();
+  await ui("confirm-outline").click();
+  page.once("dialog", async (dlg) => {
+    expect(dlg.message()).toContain("18");
+    await dlg.accept();
+  });
+  await ui("generate-chapters").click();
+  await expect(ui("section-1")).toBeVisible();
+  const requests = writes.filter((w) => w.path.endsWith("/generate"));
+  expect(requests).toHaveLength(2);
+  for (const r of requests) {
+    expect(r.payload).toMatchObject({ approve: true, mode: "real", connection_id: "test-session" });
+    expect(r.payload).not.toHaveProperty("key");
+  }
+});

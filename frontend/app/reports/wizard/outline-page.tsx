@@ -1,4 +1,5 @@
 "use client";
+import { useModel, consent } from "@/components/model";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useForm, useWatch } from "react-hook-form";
@@ -22,12 +23,17 @@ export function OutlinePage({ rid, saved }: { rid: string; saved: boolean }) {
   return <Access>{() => <Wizard rid={rid} saved={saved} />}</Access>;
 }
 function Wizard({ rid, saved }: { rid: string; saved: boolean }) {
+  const connection = useModel();
   const [report, setReport] = useState<DocumentData>();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState(saved ? "草稿已保存，可从工作台继续。" : "");
   const [stream, setStream] = useState<string | null>(null);
   const generating = report?.state === "generating";
-  const syncError = usePosition(report?.id, report?.version, report?.tree || generating ? "outline" : "facts");
+  const syncError = usePosition(
+    report?.id,
+    report?.version,
+    report?.tree || generating ? "outline" : "facts",
+  );
   useEffect(() => {
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
@@ -73,11 +79,18 @@ function Wizard({ rid, saved }: { rid: string; saved: boolean }) {
 
   if (!report) return <Opening error={error} />;
   async function generate(data: DocumentData, facts: Facts) {
+    if (
+      !connection &&
+      data.mode === "real" &&
+      !window.confirm("当前没有配置 API Key，继续将用离线模板生成新版大纲。确认继续？")
+    )
+      return;
+    if (connection && !window.confirm(consent(connection, "outline") + "\n确认生成大纲？")) return;
     setStream("");
     setError("");
     setNotice("");
     try {
-      const current = await generateOutline(data, facts, setStream);
+      const current = await generateOutline(data, facts, setStream, connection);
       setReport(current);
       setNotice("九章大纲已保存，请核对后确认。");
     } catch (err) {
@@ -102,7 +115,7 @@ function Wizard({ rid, saved }: { rid: string; saved: boolean }) {
     return (
       <Frame stage={3}>
         <h1>正在生成文稿大纲</h1>
-        <p>离线样例 · 未检索外部资料。离开后可从工作台查看生成结果。</p>
+        <p>{connection?.model ?? "离线样例"} · 未检索外部资料。离开后可从工作台查看生成结果。</p>
         <Message error={error} />
         <section className="paper" aria-busy="true">
           <h2>大纲预览</h2>
@@ -220,14 +233,14 @@ function FactsEditor({ report, update, generate, error, notice, feedback }: Wiza
                   <option value="报告">报告</option>
                 </select>
               ) : (
-              <input
-                {...register(key)}
-                aria-label={fields[key]}
-                data-testid={"fact-" + key}
-                maxLength={100}
-                placeholder="待补充"
-                autoComplete="off"
-              />
+                <input
+                  {...register(key)}
+                  aria-label={fields[key]}
+                  data-testid={"fact-" + key}
+                  maxLength={100}
+                  placeholder="待补充"
+                  autoComplete="off"
+                />
               )}
               {errors[key] && <small className="invalid">{errors[key]?.message}</small>}
             </label>

@@ -1,3 +1,4 @@
+import { useEnglish } from "@/components/language";
 import { useState } from "react";
 import {
   ArrowDownWideNarrow,
@@ -33,6 +34,7 @@ function SymbolIcon({ name }: { name: string }) {
 }
 
 export function Progress({ report }: { report: Report }) {
+  const en = useEnglish();
   const progress = report.chapter_progress;
   const segments = {
     completed: progress?.completed === 9 ? "green" : "full",
@@ -47,7 +49,7 @@ export function Progress({ report }: { report: Report }) {
           <i key={i} className={segments[progress?.states[i] ?? "pending"]} />
         ))}
       </span>
-      {progress?.completed ?? 0} / 9 章
+      {progress?.completed ?? 0} / 9 {en ? "ch." : "章"}
     </span>
   );
 }
@@ -63,7 +65,8 @@ function ReportItem({
   now: number;
   open: () => void;
 }) {
-  const info = describe(report);
+  const en = useEnglish();
+  const info = describe(report, en);
   const icon = <SymbolIcon name={report.name} />;
   const pill = <span className={"pill " + info.kind}>{info.status}</span>;
   const progress = <Progress report={report} />;
@@ -71,9 +74,9 @@ function ReportItem({
     <time
       dateTime={report.updated_at}
       className="updated"
-      title={new Date(report.updated_at).toLocaleString("zh-CN")}
+      title={new Date(report.updated_at).toLocaleString(en ? "en" : "zh-CN")}
     >
-      {elapsed(report.updated_at, now)}
+      {elapsed(report.updated_at, now, en)}
     </time>
   );
   const action = (
@@ -113,7 +116,6 @@ function ReportItem({
   );
 }
 
-const tabs = { all: "全部文稿", pending: "待处理", editing: "编写中", done: "已完成" } as const;
 export function Catalog({
   reports,
   now,
@@ -131,6 +133,10 @@ export function Catalog({
   open: (row: Report) => void;
   reset: () => void;
 }) {
+  const en = useEnglish();
+  const tabs = en
+    ? { all: "All", pending: "Review", editing: "Writing", done: "Done" }
+    : { all: "全部文稿", pending: "待处理", editing: "编写中", done: "已完成" };
   const [grid, setGrid] = useState(false);
   const [sort, setSort] = useState<Sort>("recent");
   const matches = reports.filter((r) => r.name.toLowerCase().includes(query.trim().toLowerCase()));
@@ -139,9 +145,9 @@ export function Catalog({
     sort,
   );
   return (
-    <section id="catalog" aria-label="我的文稿">
+    <section id="catalog" aria-label={en ? "My drafts" : "我的文稿"}>
       <div className="switchrow">
-        <div className="tabs" role="group" aria-label="文稿筛选">
+        <div className="tabs" role="group" aria-label={en ? "Filter drafts" : "文稿筛选"}>
           {(Object.keys(tabs) as Filter[]).map((tag) => (
             <button
               key={tag}
@@ -157,37 +163,49 @@ export function Catalog({
         <div className="filters">
           <label className="sortLabel">
             <ArrowDownWideNarrow />
-            <select aria-label="排序方式" value={sort} onChange={(e) => setSort(e.currentTarget.value as Sort)}>
-              <option value="recent">最近更新</option>
-              <option value="name">文稿标题</option>
-              <option value="created">创建时间</option>
+            <select
+              aria-label={en ? "Sort by" : "排序方式"}
+              value={sort}
+              onChange={(e) => setSort(e.currentTarget.value as Sort)}
+            >
+              <option value="recent">{en ? "Updated" : "最近更新"}</option>
+              <option value="name">{en ? "Title" : "文稿标题"}</option>
+              <option value="created">{en ? "Created" : "创建时间"}</option>
             </select>
             <span>
               <ChevronDown />
             </span>
           </label>
-          <div className="views" role="group" aria-label="切换视图">
-            <button aria-label="列表视图" aria-pressed={!grid} onClick={() => setGrid(false)}>
+          <div className="views" role="group" aria-label={en ? "Change view" : "切换视图"}>
+            <button
+              aria-label={en ? "List view" : "列表视图"}
+              aria-pressed={!grid}
+              onClick={() => setGrid(false)}
+            >
               <List />
             </button>
-            <button aria-label="卡片视图" aria-pressed={grid} onClick={() => setGrid(true)}>
+            <button
+              aria-label={en ? "Grid view" : "卡片视图"}
+              aria-pressed={grid}
+              onClick={() => setGrid(true)}
+            >
               <LayoutGrid />
             </button>
           </div>
         </div>
       </div>
       <p className="sr-only" role="status">
-        共 {rows.length} 份文稿
+        {en ? rows.length + " drafts" : "共 " + rows.length + " 份文稿"}
       </p>
       {rows.length ? (
         <div className={grid ? "cardGrid" : "sheet"}>
           {!grid && (
             <div className="ruled labels" aria-hidden="true">
-              <span>文稿标题</span>
-              <span>状态</span>
-              <span>章节进度</span>
-              <span>最近更新</span>
-              <span>操作</span>
+              <span>{en ? "Title" : "文稿标题"}</span>
+              <span>{en ? "Status" : "状态"}</span>
+              <span>{en ? "Chapters" : "章节进度"}</span>
+              <span>{en ? "Updated" : "最近更新"}</span>
+              <span>{en ? "Action" : "操作"}</span>
             </div>
           )}
           {rows.map((report) => (
@@ -197,11 +215,17 @@ export function Catalog({
       ) : (
         <div id="empty">
           {query.trim()
-            ? "没有找到匹配的文稿"
+            ? en
+              ? "No matching drafts"
+              : "没有找到匹配的文稿"
             : filter === "pending"
-              ? "所有待办均已处理"
-              : "没有符合条件的文稿"}
-          <button onClick={reset}>查看全部文稿</button>
+              ? en
+                ? "All caught up"
+                : "所有待办均已处理"
+              : en
+                ? "No drafts here"
+                : "没有符合条件的文稿"}
+          <button onClick={reset}>{en ? "Show all drafts" : "查看全部文稿"}</button>
         </div>
       )}
     </section>

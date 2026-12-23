@@ -54,7 +54,35 @@ export function isRunning(r: Report) {
   const job = r.chapter_progress?.job_state;
   return r.state === "generating" || job === "queued" || job === "running";
 }
-export function describe(r: Report) {
+export function describe(r: Report, en = false) {
+  if (en) {
+    const p = r.chapter_progress;
+    if (p) {
+      if (p.job_state === "interrupted")
+        return { kind: "retry", status: "Interrupted", action: "Resume", task: "Draft paused" };
+      if (p.failed)
+        return {
+          kind: "retry",
+          status: p.failed + " failed",
+          action: isRunning(r) ? "Progress" : "Retry",
+          task: "Review failed chapters",
+        };
+      if (p.completed === 9) return { kind: "done", status: "Done", action: "Read" };
+      return { kind: "writing", status: p.job_state === "queued" ? "Queued" : "Writing", action: "Progress" };
+    }
+    switch (r.state) {
+      case "ready":
+        return { kind: "draft", status: "Draft", action: "Continue" };
+      case "failed":
+        return { kind: "retry", status: "Failed", action: "Outline", task: "Retry outline" };
+      case "generating":
+        return { kind: "writing", status: "Outlining", action: "Progress" };
+      case "draft":
+        return { kind: "review", status: "Review", action: "Outline", task: "Approve outline" };
+      case "confirmed":
+        return { kind: "edit", status: "Approved", action: "Generate", task: "Generate chapters" };
+    }
+  }
   const p = r.chapter_progress;
   if (p) {
     const failed = p.states.indexOf("failed") + 1;
@@ -117,7 +145,14 @@ export function validPosition(report: Report, p = report.position) {
     : null;
 }
 
-export function destination(report: Report, p?: Position | null) {
+export function destination(report: Report, p?: Position | null, en = false) {
+  if (en) {
+    if (p?.page === "chapter") return "Chapter " + p.chapter;
+    if (p?.page === "preview") return "Preview";
+    if (p?.page === "facts" || report.state === "ready") return "Review brief";
+    if (p?.page === "outline" || !report.chapter_progress) return "Outline";
+    return describe(report, true).action;
+  }
   if (p) {
     switch (p.page) {
       case "facts":
@@ -147,7 +182,8 @@ const outline = z.object({
   tree: z.object({ chapters: z.array(z.object({ title: z.string() })).length(9) }).nullish(),
 });
 export async function loadDashboard(signal: AbortSignal) {
-  if (!(await session(signal)).authenticated) throw new ApiError(401, "请重新登录");
+  const user = await session(signal);
+  if (!user.authenticated) throw new ApiError(401, "请重新登录");
   const [rows, resume] = await Promise.all([
     api("/reports", z.array(summary), { signal }),
     api("/resume", z.object({ position: position.nullish() }), { signal }),
@@ -167,13 +203,29 @@ export async function loadDashboard(signal: AbortSignal) {
       title = detail.tree?.chapters[last.chapter - 1]?.title ?? "";
     }
   }
-  return { reports, recent, featured, last, title, now: Date.now() };
+  return {
+    reports,
+    recent,
+    featured,
+    last,
+    title,
+    now: Date.now(),
+    ...(user.connection ? { connection: user.connection } : {}),
+  };
 }
 export type Dashboard = Awaited<ReturnType<typeof loadDashboard>>;
 
-export function elapsed(iso: string, now: number) {
+export function elapsed(iso: string, now: number, en = false) {
   const date = new Date(iso);
   const minutes = Math.floor((now - date.valueOf()) / 60000);
+  if (en)
+    return minutes < 1
+      ? "Just now"
+      : minutes < 60
+        ? minutes + "m ago"
+        : minutes < 1440
+          ? Math.floor(minutes / 60) + "h ago"
+          : date.toLocaleDateString("en", { month: "short", day: "numeric" });
   if (minutes < 1) return "刚刚";
   if (minutes < 60) return `${minutes} 分钟前`;
   if (minutes < 180) return `${Math.floor(minutes / 60)} 小时前`;

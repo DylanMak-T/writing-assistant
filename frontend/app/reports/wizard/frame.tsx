@@ -1,3 +1,4 @@
+import { useModel } from "@/components/model";
 import { Check, UserRound } from "lucide-react";
 import { Back } from "../shared";
 import "./wizard.css";
@@ -11,12 +12,13 @@ export function Frame({
   tools?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const connection = useModel();
   return (
     <div className="wizard">
       <header className="report-head">
         <Back />
         <span className="report-title">{stage === 3 ? "文稿大纲" : "新建文稿"}</span>
-        <span className="report-chip">离线样例</span>
+        <span className="report-chip">{connection?.provider ?? "离线样例"}</span>
         <ol className="steps" aria-label="文稿创建进度">
           {["描述需求", "核对信息", "确认大纲"].map((label, index) => (
             <li

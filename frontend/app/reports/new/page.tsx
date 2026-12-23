@@ -1,7 +1,17 @@
 "use client";
+import { useModel } from "@/components/model";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ArrowUpRight, BookOpen, ChartColumn, Pencil, Save, ShieldCheck, NotebookPen } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  ChartColumn,
+  Pencil,
+  Save,
+  ShieldCheck,
+  NotebookPen,
+} from "lucide-react";
 import { api, ApiError, errorText } from "@/lib/api";
 import { reportSchema } from "@/lib/document";
 import { Access, Message, useUnsaved } from "../shared";
@@ -33,6 +43,7 @@ export default function Page() {
 }
 
 function ProjectStart() {
+  const connection = useModel();
   const router = useRouter();
   const [description, change] = useState("");
   const [busy, setBusy] = useState(false);
@@ -160,7 +171,9 @@ function ProjectStart() {
       </div>
       <p className="wizard-note">
         <ShieldCheck size={16} />
-        离线模板生成写作提示，保存后可从工作台继续。
+        {connection
+          ? connection.model + " · 生成前将确认内容和费用"
+          : "离线模板生成写作提示。可在工作台点击 API Key 启用 AI 写作。"}
       </p>
     </Frame>
   );
