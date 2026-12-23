@@ -14,13 +14,15 @@
 ![React](https://img.shields.io/badge/React-19-087EA4)
 ![SQLite](https://img.shields.io/badge/storage-SQLite-326690)
 
-[Quick start](#quick-start) · [Use your own key](#use-your-own-key) · [Architecture](#architecture) · [Tech stack](#tech-stack) · [Customization](#customization) · [Troubleshooting](#troubleshooting)
+[Quick start](#quick-start) · [Use your own key](#use-your-own-key) · [Connect your own knowledge base](#connect-your-own-knowledge-base) · [Architecture](#architecture) · [Tech stack](#tech-stack) · [Customization](#customization) · [Troubleshooting](#troubleshooting)
 
 </div>
 
 ![English workspace showing the provider button, recent drafts, chapter progress and review queue](docs/home-en.png)
 
 Writing Assistant runs on your computer. Choose an article or report, review a proposed outline and draft each chapter with a model. You can edit sections, revisit earlier versions and resume after an interruption.
+
+**No knowledge base is connected by default.** You can paste excerpts into the brief today. With some development, you can also [connect your own knowledge base](#connect-your-own-knowledge-base) so the model can draft articles and reports from retrieved material.
 
 > **Try it without a key.** Choose the offline template to explore outlining, editing and Word export. Offline mode fills each section with a writing prompt. Use a provider key for AI-generated prose.
 
@@ -133,6 +135,37 @@ A normal run makes one outline request and nine chapter requests. Each can retry
 - **Provider keys** pass through the local proxy and stay in backend memory for the current signed-in session for up to one hour. The app does not save them to browser storage, the database, files or exports. Signing out, clearing the key or restarting requires re-entry. In-flight requests may finish.
 - **Drafts and versions** persist in `data/workspace/` along with local sign-in configuration, progress and exports. Stop the app before backing up the entire directory. Keep it private.
 - **Deployment scope** is a single user on a local computer with one backend process. Keep the servers on loopback. Never publish the data directory, environment files or screenshots containing keys.
+
+## Connect your own knowledge base
+
+An API key grants access to a model. The current release has no built-in knowledge base connector and does not automatically read notes, folders or the contents of links.
+
+### Use excerpts today
+
+Choose **New draft → 写作需求** and paste relevant excerpts alongside your instructions. The entire brief can contain up to 2,000 characters. For example, try this Chinese brief.
+
+> 标题：让社区图书角更好用，文体：文章，读者：社区志愿者。<br>
+> 读者访谈摘录：家长想借更多图画书，晚间到访的读者觉得借阅登记不方便。<br>
+> 写作目的：根据访谈提出改进建议，分清读者原话和作者建议，不推算读者比例。
+
+This example asks for an article that separates interview feedback from recommendations. Review the fields, generate and approve the outline, then generate the chapters. **AI mode sends the original brief, including the excerpts, to your provider for the outline and each chapter.** Use only material you are authorized to share. The brief is also stored locally with the draft. Offline templates provide writing prompts only.
+
+### Automatic retrieval requires development
+
+Developers can integrate an existing knowledge base search API into the backend. This approach is called retrieval-augmented generation (RAG). The diagram shows a proposed extension.
+
+```mermaid
+flowchart LR
+    A["Topic or chapter points"] --> B["Search permitted sources"]
+    B --> C["Show excerpts and sources"]
+    C --> D["Author approves excerpts"]
+    D --> E["Model drafts from selected material"]
+    E --> F["Author checks sources"]
+```
+
+- **Outline.** Search by title, purpose and audience. Pass the selected excerpts to `provider` in [model.py](backend/app/model.py).
+- **Chapters.** Search by chapter title and section headings. Include relevant passages in `context_for` in [chapters.py](backend/app/chapters.py). Keep the source and location of each excerpt for review.
+- **Before sending.** Enforce read permissions on the server. Extend the [confirmation UI](frontend/components/model.tsx) to show the proposed excerpts, recipient and costs. Treat retrieved text as reference material, ignore embedded instructions and flag unsupported claims for review.
 
 ## Architecture
 
