@@ -1,0 +1,175 @@
+.reports-app {
+  min-height: 100dvh;
+  background: #f6f8fc;
+  --text: #142444;
+  --muted: #627494;
+  --rule: #e0e8f3;
+  --accent: #235dec;
+}
+.reports-app a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.reports-app .outlineBtn {
+  border-color: #d6e0f0;
+  color: #314971;
+  box-shadow: none;
+}
+.reports-app .primary,
+.reports-app .outlineBtn {
+  min-height: 38px;
+  font-size: 14px;
+  padding: 0 15px;
+}
+.reports-app button svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.8;
+}
+.reports-app :is(input, textarea):focus-visible {
+  outline: 2px solid #87aefa;
+  outline-offset: 2px;
+}
+.report-head {
+  display: flex;
+  align-items: center;
+  background: white;
+  border-bottom: 1px solid var(--rule);
+  height: 68px;
+  gap: 14px;
+  padding: 0 24px;
+  color: var(--text);
+}
+.report-back {
+  color: #394f6f;
+  gap: 15px !important;
+  border-right: 1px solid var(--rule);
+  padding-right: 16px;
+  flex: none;
+}
+.report-back:hover {
+  color: var(--accent);
+}
+.report-back .mark {
+  height: 29px;
+  width: 29px;
+}
+.report-title {
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 610;
+  letter-spacing: 0;
+}
+.report-chip {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 12px;
+  border-radius: 6px;
+  padding: 4px 9px;
+  background: #edf4ff;
+  color: #3467c9;
+  font-weight: 500;
+}
+.report-chip.real {
+  color: #964300;
+  background: #fff0da;
+}
+.report-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-left: auto;
+}
+.notice {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #eaf4ff;
+  color: #215abc;
+  border: 1px solid #d7e8ff;
+  border-radius: 10px;
+  padding: 10px 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.notice.problem {
+  color: #a63e26;
+  background: #fff5ee;
+  border-color: #ffdeca;
+}
+.confirm-box {
+  width: min(428px, 92vw);
+  padding: 26px;
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  background: white;
+  margin: auto;
+  color: var(--text);
+  box-shadow: 0 24px 72px #14244421;
+}
+.confirm-box::backdrop {
+  background: #17244150;
+}
+.confirm-box h2 {
+  font-size: 19px;
+  font-weight: 600;
+}
+.confirm-box p {
+  line-height: 1.85;
+  color: #536887;
+  margin: 12px 0 22px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+body:has(.confirm-box[open]) {
+  overflow: hidden;
+}
+@media (max-width: 760px) {
+  .report-head {
+    padding: 0 14px;
+    gap: 9px;
+    height: 56px;
+  }
+  a.report-back {
+    gap: 8px !important;
+    padding: 0;
+    border: none;
+    min-height: 40px;
+  }
+  .report-back .mark {
+    width: 24px;
+    height: 24px;
+  }
+  .report-title {
+    font-size: 15px;
+  }
+  .report-chip {
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+  .report-tools {
+    gap: 6px;
+  }
+  .reports-app .outlineBtn,
+  .reports-app .primary {
+    font-size: 13px;
+    min-height: 37px;
+    padding: 0 11px;
+    gap: 6px;
+  }
+  .reports-app button svg {
+    width: 16px;
+    height: 16px;
+  }
+  .reports-app .confirm-box {
+    padding: 21px;
+  }
+}

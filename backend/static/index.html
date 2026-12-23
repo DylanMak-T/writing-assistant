@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>大纲验收 · 写作助手</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/page.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <div class="brand">
+      <svg viewBox="0 0 36 36" width="35" height="35" aria-hidden="true">
+        <rect width="36" height="36" rx="11" fill="#006959"/>
+        <path d="M8 10Q13 9 18 12Q23 9 28 10V26Q23 25 18 28Q13 25 8 26Z" fill="white"/>
+        <path d="M18 12V28" stroke="#006959" stroke-width="2"/>
+      </svg>
+      写作助手
+    </div>
+    <div class="bar-actions">
+      <span class="local"><span class="dot"></span>本机验收</span>
+      <select id="history" aria-label="打开本机记录"><option value="">本机记录</option></select>
+      <button id="new" class="secondary">＋ 新建</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="intro">
+    <div><p class="eyebrow">写作助手 &nbsp; / &nbsp; 大纲工具</p>
+    <h1>编制文稿大纲</h1></div>
+    <div class="steps" aria-label="当前步骤">
+      <span id="step1">1　描述需求</span><i></i><span id="step2">2　核对信息</span><i></i><span id="step3">3　确认大纲</span>
+    </div>
+  </div>
+  <div id="notice" role="status" hidden></div>
+  <div class="grid">
+    <aside class="panel">
+      <div class="topline"><h2>写作信息</h2><button class="link" id="example">填入示例</button></div>
+      <label for="desc">写作需求</label>
+      <textarea id="desc" rows="5" maxlength="2000" placeholder="例如，标题：如何整理读书笔记，文体：文章，读者：自学者。"></textarea>
+      <div class="small note"><span>仅限虚构样例，请勿填入敏感资料。</span><span id="length">0 / 2000</span></div>
+      <button class="primary wide" id="extract">提取写作信息　→</button>
+      <section id="review" hidden>
+        <div class="topline divider"><h3>提取结果</h3><button class="link" id="revise">修改描述</button></div>
+        <div id="facts"></div>
+        <p class="small">请校对识别结果。空白项将标为「待补充」。</p>
+        <label for="mode">生成方式</label>
+        <select class="wide" id="mode"><option value="mock">离线模拟 · 不调用模型</option></select>
+        <p id="summary" class="small" hidden></p>
+        <button class="primary wide" id="generate">生成模拟大纲　→</button>
+      </section>
+      <div id="tips">
+        <h3>如何开始</h3>
+        <p>填写标题、文体和读者。信息不完整也可以先看大纲。</p>
+        <p>本轮只生成九章大纲。确认后可下载 Markdown 文件，不会开始撰写正文。</p>
+      </div>
+    </aside>
+    <section class="panel sheet">
+      <div class="topline paperHead"><h2>文稿大纲</h2><span id="badge" class="badge">等待输入</span></div>
+      <div id="blank">
+        <svg viewBox="0 0 520 218" aria-hidden="true">
+          <defs><pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="0.85" fill="#cee0da"/></pattern></defs>
+          <rect width="520" height="210" fill="url(#dots)"/>
+          <circle cx="288" cy="89" r="73" fill="#e7f6ee"/>
+          <g fill="none" stroke="#609f93" stroke-width="1.6" stroke-linejoin="round">
+            <path d="M25 184H495M55 184L122 152 154 163 199 141 268 180 338 163 407 134 460 179" stroke="#b9d6cb"/>
+            <path d="M112 184L116 84H119L123 184M117 84L120 29 125 69 119 84 164 111 130 99 117 84 67 108 101 86Z" fill="white"/>
+            <circle cx="118" cy="84" r="4" fill="#65aa96"/>
+            <path d="M159 184L162 115H165L167 184M164 115L140 83 162 103 164 115 202 107 174 118 164 115 148 151 153 124Z" fill="white"/>
+            <path d="M351 184V89Q351 63 375 63Q399 63 399 89V184ZM369 63V52H381V63M400 113H429V143" fill="#edf8f2"/>
+            <path d="M351 94H399M351 100H399M351 158H399M351 164H399"/>
+            <path d="M230 184V89Q230 54 267 54Q304 54 304 89V184ZM257 54V40H277V54M304 105H332V184H322V115H304Z" fill="#fafffc" stroke="#007766" stroke-width="2.2"/>
+            <path d="M230 90H304M230 153H304M230 159H304M244 75C244 71 250 66 254 65M203 184V143H230V151H212V184" stroke="#007766" stroke-width="2"/>
+            <path d="M177 184L191 150H124L109 184ZM119 167H184M140 150L126 184M157 150L143 184M174 150L160 184M402 184V141H446V184M414 150V176M424 150V176M434 150V176" fill="#e1f1eb"/>
+          </g>
+          <text x="249" y="132" font-size="30" font-weight="700" fill="#007766">H₂</text>
+        </svg>
+        <h3 id="emptyTitle">从一句写作需求开始</h3>
+        <p id="emptyText">提取信息并核对后，即可预览九章大纲。</p>
+      </div>
+      <pre id="stream" aria-live="off" hidden></pre>
+      <div id="result" hidden>
+        <div class="reportTitle"><h3 id="name"></h3>
+        <div id="stats"></div></div>
+        <div class="topline"><span id="status" aria-live="polite"></span><button class="link" id="expand">展开全部</button></div>
+        <div id="chapters"></div>
+        <p class="small" id="editHint">展开章节可修改标题及子标题，拖动或用箭头排序。</p>
+        <div class="actions">
+          <a id="download" class="secondary" download>下载 .md</a>
+          <button id="save" class="secondary">保存修改</button>
+          <button id="confirm" class="primary">确认大纲</button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <footer>本机大纲工具　 /　未检索外部资料</footer>
+</main>
+</body>
+</html>

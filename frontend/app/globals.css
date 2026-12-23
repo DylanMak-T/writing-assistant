@@ -1,0 +1,243 @@
+@import "tailwindcss";
+body {
+  --ink: #14213a;
+  --dim: #65748c;
+  --brand: #235dec;
+  --line: #e1e7f0;
+  --canvas: #f6f8fc;
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+  color: var(--ink);
+  background: var(--canvas);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: 0.01em;
+  color-scheme: light;
+}
+svg {
+  display: block;
+  flex: none;
+}
+.ico {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+select {
+  cursor: pointer;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  gap: 7px;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  white-space: nowrap;
+  transition:
+    color 0.15s,
+    background 0.15s,
+    box-shadow 0.15s;
+}
+button:focus-visible,
+a:focus-visible,
+select:focus-visible {
+  outline: 3px solid #80a7fc;
+  outline-offset: 2px;
+}
+input,
+textarea {
+  outline: none;
+  background: none;
+  border: none;
+}
+button:hover {
+  color: var(--brand);
+}
+a,
+button,
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+button:disabled {
+  cursor: default;
+}
+.brand {
+  height: 88px;
+  gap: 9px;
+  font-size: 19.5px;
+  font-weight: 660;
+  letter-spacing: -0.45px;
+  padding-left: 9px;
+  white-space: nowrap;
+}
+.mark {
+  width: 33px;
+  height: 33px;
+}
+h1 {
+  font-size: 25px;
+  font-weight: 630;
+  letter-spacing: -0.7px;
+}
+.outlineBtn,
+.primary,
+.secondary {
+  min-height: 39px;
+  font-size: 14px;
+  border-radius: 9px;
+  padding: 0 16px;
+  gap: 7px;
+  font-weight: 500;
+}
+.outlineBtn {
+  background: white;
+  border: 1px solid #c4d6f9;
+  color: #205add;
+  box-shadow: 0 1px 2px #325eb209;
+}
+.outlineBtn:hover {
+  background: #ecf3ff;
+  border-color: #95b4f9;
+}
+.outlineBtn svg {
+  stroke-width: 2px;
+}
+.primary {
+  font-size: 14px;
+  min-height: 39px;
+  padding: 0 17px;
+  border-radius: 9px;
+  font-weight: 500;
+  color: white;
+  background: linear-gradient(123deg, #3978ff, #215bea);
+  box-shadow:
+    0 2px 5px #1654d924,
+    inset 0 0 0 1px #1555e82e;
+  gap: 7px;
+}
+.primary svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2.1;
+}
+.primary:hover {
+  color: white;
+  background: #184dd6;
+  box-shadow: 0 3px 10px #1547c638;
+}
+.primary:active {
+  background: #103ebf;
+  transform: translateY(1px);
+}
+
+.primary {
+  padding: 0 18px;
+  gap: 10px;
+}
+.secondary {
+  border: 1px solid var(--line);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}
+.mark {
+  display: block;
+  background: url("/mark.svg") center/contain no-repeat;
+}
+.brand {
+  display: flex;
+  align-items: center;
+}
+.offline {
+  font-size: 12px;
+  color: #596c86;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.login-page {
+  background: radial-gradient(ellipse at top, #dfeeff, transparent 64%), var(--canvas);
+}
+.login-box {
+  overflow: hidden;
+  border-radius: 22px;
+  border: 1px solid #d7e4f6;
+  background: #fff;
+  width: min(100%, 442px);
+  box-shadow: 0 16px 50px #234b8410;
+}
+.login-sky {
+  height: 152px;
+  background: #eaf3ff url("/desk.svg") right bottom/100% auto no-repeat;
+}
+.login-sky .brand {
+  padding-left: 7%;
+  height: 74px;
+  font-size: 18px;
+}
+.login-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 10px;
+  padding: 0 14px;
+  color: var(--dim);
+  border: 1px solid #cfdaeb;
+  margin: 8px 0;
+}
+.login-field input {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  color: var(--ink);
+  font-size: 16px;
+}
+.login-field:focus-within {
+  border-color: #7da6ed;
+  box-shadow: 0 0 0 3px #3574fa18;
+}
+.login-box button {
+  min-height: 44px;
+}
+button:disabled:not(.navbtn) {
+  opacity: 0.68;
+}
+@media (max-width: 420px) {
+  .login-sky {
+    height: 128px;
+  }
+  .login-sky .brand {
+    height: 55px;
+    font-size: 16px;
+  }
+  .login-sky .mark {
+    width: 26px;
+    height: 26px;
+  }
+}
